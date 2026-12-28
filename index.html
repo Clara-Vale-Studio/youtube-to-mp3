@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube to MP3</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf9f6;color:#221e37;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;--purple:#6143e8}
+main{position:relative;isolation:isolate;text-align:center;padding:clamp(55px,16vh,180px) 16px 50px}
+#art{position:absolute;top:calc(50% - 180px);left:0;width:100%;height:510px;z-index:-1}
+h1{font-size:clamp(38px,6vw,82px);line-height:1.12;letter-spacing:-.055em;margin:0}
+em{font-family:Georgia,serif;font-weight:400;color:var(--purple)}
+p,small{color:#716c82}
+p{margin:12px 0 32px}
+form{background:white;max-width:650px;margin:auto;padding:26px;border:1px solid #e7e4ed;border-radius:26px;box-shadow:0 20px 56px #39247712,0 3px 7px #44275b06}
+button,input,select,a{font:inherit;color:inherit;border:0;background:none;min-width:0}
+button,a,select,label{cursor:pointer}
+button,a{font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0}
+nav{display:flex;gap:26px;border-bottom:1px solid #ebe8f1;margin-bottom:22px}
+nav button{font-size:15px;color:#716c82;padding-bottom:14px;border-bottom:2px solid transparent}
+[aria-pressed=true],nav button:hover{color:var(--purple);border-color:currentColor}
+input,label{width:100%;background:#f8f7ff;border:1px solid #dcd5f7;border-radius:14px;padding:20px;display:block}
+label{border:1.5px dashed #b9acee;overflow-wrap:anywhere}
+label:hover,label.drag{background:#eeeaff}
+.row{display:flex;gap:14px;margin-top:18px}
+.row div{display:flex;align-items:center;padding:14px 16px;border-radius:14px;border:1px solid #e5e2ea;font-weight:600}
+select{margin-left:12px;padding-left:10px;border-left:1px solid #ddd;font-weight:400}
+#go,a{flex:1;border-radius:14px;color:white;background:var(--purple);padding:15px;text-decoration:none}
+#go:hover,a:hover{background:#5133d8}
+button:disabled{opacity:.65;cursor:wait}
+#msg:not(:empty),#result{margin-top:18px;color:#9a3643}
+audio{width:100%;margin-bottom:10px}
+main>small{display:block;margin:23px auto}
+#tracks{margin-top:15px;border:1px solid #e5e2ea;border-radius:14px;display:flex;align-items:center;padding:14px 16px;gap:10px;color:#716c82;font-size:15px}
+#language{flex:1;text-align:right;color:#221e37;font-weight:550;max-width:65%}
+#checking{display:block;text-align:left;margin:10px 0 0}
+[hidden]{display:none!important}
+@media(max-width:560px){form{padding:18px}.row{flex-direction:column}select{flex:1}p{font-size:14px}#art{height:370px}nav{gap:16px}}
+</style>
+<main>
+<svg id="art" aria-hidden="true" viewBox="0 0 1440 530" preserveAspectRatio="none"><defs><linearGradient id="hue"><stop stop-color="#ff8257"/><stop offset=".24" stop-color="#fe97ab"/><stop offset=".54" stop-color="#b796fd"/><stop offset="1" stop-color="#6344ec"/></linearGradient></defs></svg>
+<h1>YouTube to <em>MP3</em></h1>
+<p>Paste a YouTube link or upload a file to extract audio.</p>
+<form>
+<nav>
+<button type="button" id="paste" aria-pressed="true">Paste link</button>
+<button type="button" id="upload" aria-pressed="false">Upload file</button>
+</nav>
+<input id="url" aria-label="YouTube URL" placeholder="https://www.youtube.com/watch?v=…" type="url" required>
+<small id="checking" role="status" hidden>Checking audio languages…</small>
+<div id="tracks" hidden>Audio language<select id="language" aria-label="Audio language"></select></div>
+<input type="file" hidden accept="audio/*,video/*" id="file">
+<label hidden id="drop" tabindex="0" for="file"><strong id="name">Drop a file here or browse</strong><br><small>Video or audio · Up to 500 MB</small></label>
+<div class="row">
+<div>MP3<select id="rate" aria-label="Bitrate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="320">320 kbps</option></select></div>
+<button id="go">Convert to MP3</button>
+</div>
+<div id="msg" role="status"></div>
+<section id="result" hidden><audio controls></audio><a download>Download MP3 ↓</a></section>
+</form>
+<small>Only convert content you own or have permission to use.</small>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+function icon(d){return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'}
+const up=icon('M12 16V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5'),arr=icon('M4 12h16m-6-6 6 6-6 6')
+$('upload').insertAdjacentHTML('afterbegin',up);$('paste').insertAdjacentHTML('afterbegin',icon('M9 15l6-6M9 6l2-2a6 6 0 0 1 9 9l-2 2M6 9l-2 2a6 6 0 1 0 9 9l2-2'));
+for(let i=0;i<45;i++){let d='';for(let x=0;x<=1440;x+=4){let y=241+(i-22)*3.6+Math.sin(x*.013+i*.049)*74+Math.sin(x*.021-i*.047)*41+Math.cos(x*.006+i*.028)*37;d+=(x?'L':'M')+x+','+y.toFixed(1)}$('art').insertAdjacentHTML('beforeend','<path d="'+d+'" fill="none" stroke="url(#hue)" stroke-width="1.45" opacity=".56"/>')}
+const form=document.querySelector('form'), audio=document.querySelector('audio'), save=document.querySelector('a')
+let file, blobURL
+function resetOutput(){
+  $('msg').textContent=''
+  $('result').hidden=true
+  if(blobURL){
+    audio.pause()
+    URL.revokeObjectURL(blobURL)
+    blobURL=null
+  }
+}
+const languages = new Intl.DisplayNames(['en'], {type:'language'})
+let timer, revision=0, checked=''
+function detect(){
+  const id=++revision, url=$('url').value.trim()
+  clearTimeout(timer)
+  checked=''
+  $('language').replaceChildren()
+  $('tracks').hidden=$('checking').hidden=true
+  $('go').disabled=false
+  $('go').textContent='Convert to MP3'
+  if($('url').hidden || !url || !$('url').validity.valid)return
+  $('go').disabled=true
+  $('checking').hidden=false
+  timer=setTimeout(async()=>{
+    try{
+      const res=await fetch('/tracks',{method:'POST',body:url})
+      if(!res.ok)throw Error(await res.text())
+      const tracks=await res.json()
+      if(id!==revision)return
+      for(const t of tracks){
+        try{t.name=languages.of(t.code)}catch{t.name=t.code}
+      }
+      tracks.sort((a,b)=>a.name.localeCompare(b.name))
+      const preferred=tracks.find(t=>t.code==='en') ||
+        tracks.find(t=>t.code.startsWith('en-')) || tracks.find(t=>t.original)
+      if(!preferred && tracks.length>1)$('language').add(new Option('Default',''))
+      for(const t of tracks){
+        $('language').add(new Option(t.name+(t.original?' (original)':''),t.code))
+      }
+      if(preferred)$('language').value=preferred.code
+      $('tracks').hidden=tracks.length<2
+      checked=url
+    }catch(error){
+      if(id===revision){
+        $('msg').textContent=error.message
+        $('go').textContent='Retry language check'
+      }
+    }finally{
+      if(id===revision){
+        $('checking').hidden=true
+        $('go').disabled=false
+      }
+    }
+  },450)
+}
+$('url').oninput=detect
+function tab(upload){
+  resetOutput()
+  $('url').hidden=$('url').disabled=upload
+  $('drop').hidden=!upload
+  detect()
+  $('upload').setAttribute('aria-pressed',upload)
+  $('paste').setAttribute('aria-pressed',!upload)
+}
+$('paste').onclick=()=>tab(false)
+$('upload').onclick=()=>tab(true)
+form.oninput=resetOutput
+function pick(f){
+  if(!f || $('go').disabled)return
+  resetOutput()
+  file=f
+  $('name').textContent=f.name
+}
+$('file').onchange=e=>pick(e.target.files[0])
+$('drop').onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}
+}
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('drag')}
+$('drop').ondragleave=()=>$('drop').classList.remove('drag')
+$('drop').ondrop=e=>{
+  e.preventDefault()
+  $('drop').classList.remove('drag')
+  pick(e.dataTransfer.files[0])
+}
+form.onsubmit=async e=>{
+  e.preventDefault()
+  resetOutput()
+  const local=$('url').hidden, rate=$('rate').value
+  if(!local && checked!==$('url').value.trim()){detect();return}
+  const lang=local?'':$('language').value
+  if(local && (!file||!file.size||file.size>500*1024**2)){
+    $('msg').textContent='Choose a non-empty file up to 500 MB.'
+    return
+  }
+  for(const el of form.elements)el.disabled=true
+  $('go').textContent=local?'Converting…':'Downloading & converting…'
+  try{
+    const response=await fetch('/convert/'+(local?'file':'link')+'/'+rate,{
+      method:'POST',headers:lang?{'X-Audio-Language':lang}:{},body:local?file:$('url').value.trim()
+    })
+    if(!response.ok)throw Error(await response.text())
+    blobURL=URL.createObjectURL(await response.blob())
+    audio.src=save.href=blobURL
+    save.download=(local?file.name.replace(/\.[^.]+$/,''):'YouTube'+(lang?'-'+lang:''))+'-'+rate+'kbps.mp3'
+    $('result').hidden=false
+  }catch(error){
+    $('msg').textContent=error.message
+  }finally{
+    for(const el of form.elements)el.disabled=false
+    $('url').disabled=local
+    $('go').textContent='Convert to MP3'
+  }
+}
+</script>
+</html>
